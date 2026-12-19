@@ -1,4 +1,4 @@
-const CACHE_NAME = 'promptstruct-v2-v1';
+const CACHE_NAME = 'promptstruct-v2-v2';
 
 // Core shell assets to pre-cache on install
 const PRECACHE_ASSETS = [
@@ -31,6 +31,7 @@ self.addEventListener('activate', event => {
     caches
       .keys()
       .then(keys => {
+        // Removes old V2 caches AND any legacy V1 Workbox caches
         return Promise.all(
           keys
             .filter(key => key !== CACHE_NAME)

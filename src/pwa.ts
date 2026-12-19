@@ -17,10 +17,19 @@ export function registerServiceWorker() {
     // Determine relative sw path based on document baseURI
     const swPath = new URL('sw.js', document.baseURI).href;
 
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker
-      .register(swPath, { scope: document.baseURI })
+      .register(swPath, { scope: document.baseURI, updateViaCache: 'none' })
       .then(registration => {
         console.log('[PWA] Service Worker registered with scope:', registration.scope);
+        // Proactively check for updates (helps replace legacy v1 Workbox SW)
+        registration.update().catch(() => {});
       })
       .catch(err => {
         console.warn('[PWA] Service Worker registration failed:', err);
