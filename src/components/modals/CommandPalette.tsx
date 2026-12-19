@@ -39,7 +39,13 @@ export function CommandPalette() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start justify-center pt-20 p-4 animate-in fade-in duration-150">
+    <div
+      data-testid="command-palette-backdrop"
+      onClick={e => {
+        if (e.target === e.currentTarget) setIsCommandPaletteOpen(false);
+      }}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start justify-center pt-20 p-4 animate-in fade-in duration-150"
+    >
       <div className="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
         {/* Search Input Bar */}
         <div className="flex items-center px-4 py-3 border-b border-zinc-800 gap-2.5">

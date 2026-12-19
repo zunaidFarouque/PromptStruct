@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGalleryStore } from '@/stores/galleryStore';
 import { useUIStore } from '@/stores/uiStore';
 import { embedMetadataInPNG } from '@/utils/imageMetadata';
@@ -33,6 +33,17 @@ export function AssetInspectorModal() {
   const { setPrimaryView } = useUIStore();
   const [copied, setCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    if (!selectedAsset) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedAsset(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedAsset, setSelectedAsset]);
 
   if (!selectedAsset) return null;
 
@@ -105,7 +116,13 @@ export function AssetInspectorModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200">
+    <div
+      data-testid="asset-inspector-backdrop"
+      onClick={e => {
+        if (e.target === e.currentTarget) setSelectedAsset(null);
+      }}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200"
+    >
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col md:flex-row overflow-hidden shadow-2xl">
         {/* Left Side: High-Res Image View */}
         <div className="flex-1 bg-black/90 flex items-center justify-center p-4 relative overflow-hidden">
