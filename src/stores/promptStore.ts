@@ -1,11 +1,16 @@
 import { create } from 'zustand';
 import { db } from '@/lib/db';
-import type { StructuralElement, Version, PromptUIState } from '@/types';
+import type { StructuralElement, Version, ControlPreset } from '@/types';
 import { generateId } from '@/lib/utils';
 import { parseControlSyntax, renderPrompt } from '@/utils/syntaxParser';
 import { sanitizeElementContent } from '@/utils/textSanitizer';
 
 let autoSaveTimer: any = null;
+const MAX_HISTORY = 50;
+
+function cloneStructure(structure: StructuralElement[]): StructuralElement[] {
+  return JSON.parse(JSON.stringify(structure));
+}
 
 interface PromptStoreState {
   activePromptId: string | null;
@@ -15,7 +20,11 @@ interface PromptStoreState {
   starredTextBoxes: string[];
   collapsedCards: Record<string, { text: boolean; controls: boolean }>;
   temporarilyUnlinkedElements: string[];
+  controlPresets: ControlPreset[];
   variables: Record<string, string>;
+  versions: Version[];
+  past: StructuralElement[][];
+  future: StructuralElement[][];
   previewMode: 'clean' | 'raw';
   isDirty: boolean;
 
@@ -28,8 +37,23 @@ interface PromptStoreState {
   toggleElement: (id: string) => void;
   reorderElements: (oldIndex: number, newIndex: number) => void;
 
+  // Undo / Redo
+  undo: () => void;
+  redo: () => void;
+
+  // Version History / Snapshots
+  loadVersions: (promptId?: string) => Promise<void>;
+  saveSnapshot: () => Promise<Version | null>;
+  restoreVersion: (versionId: string) => Promise<void>;
+  deleteVersion: (versionId: string) => Promise<void>;
+
+  // Control Values & Presets
   setControlValue: (name: string, value: any) => void;
   setControlValues: (values: Record<string, any>) => void;
+  saveControlPreset: (name: string) => ControlPreset;
+  loadControlPreset: (presetId: string) => void;
+  deleteControlPreset: (presetId: string) => void;
+  rerollRandomControls: () => Record<string, string>;
 
   toggleStarControl: (elementId: string, controlName: string) => void;
   toggleStarTextBox: (elementId: string) => void;
@@ -44,6 +68,7 @@ interface PromptStoreState {
   setPreviewMode: (mode: 'clean' | 'raw') => void;
   savePromptNow: () => Promise<void>;
   getRenderedPrompt: () => string;
+  triggerAutoSave: () => void;
 }
 
 export const usePromptStore = create<PromptStoreState>((set, get) => ({
@@ -54,12 +79,15 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
   starredTextBoxes: [],
   collapsedCards: {},
   temporarilyUnlinkedElements: [],
+  controlPresets: [],
   variables: {},
+  versions: [],
+  past: [],
+  future: [],
   previewMode: 'clean',
   isDirty: false,
 
   loadPrompt: async (promptId: string) => {
-    // Clear any pending autosave
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
 
     const prompt = await db.prompts.get(promptId);
@@ -76,6 +104,13 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
     const starredControls = uiState?.starredControls || {};
     const starredTextBoxes = uiState?.starredTextBoxes || [];
     const collapsedCards = uiState?.uiCollapsedByElementId || {};
+    const controlPresets = uiState?.controlPresets || [];
+
+    const versions = await db.versions
+      .where('promptId')
+      .equals(promptId)
+      .reverse()
+      .sortBy('createdAt');
 
     set({
       activePromptId: promptId,
@@ -85,17 +120,28 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
       starredTextBoxes,
       collapsedCards,
       temporarilyUnlinkedElements: uiState?.temporarilyUnlinkedElements || [],
+      controlPresets,
       variables: varMap,
+      versions,
+      past: [],
+      future: [],
       isDirty: false,
     });
   },
 
   updateStructure: (structure) => {
-    set({ structure, isDirty: true });
+    const prev = cloneStructure(get().structure);
+    set(state => ({
+      structure,
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
+      isDirty: true,
+    }));
     get().triggerAutoSave();
   },
 
   addElement: (custom) => {
+    const prev = cloneStructure(get().structure);
     const newElem: StructuralElement = {
       id: generateId('elem'),
       name: custom?.name || 'New Element',
@@ -106,41 +152,134 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
     };
     set(state => ({
       structure: [...state.structure, newElem],
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
       isDirty: true,
     }));
     get().triggerAutoSave();
   },
 
   updateElement: (id, updates) => {
+    const prev = cloneStructure(get().structure);
     set(state => ({
       structure: state.structure.map(e => (e.id === id ? { ...e, ...updates } : e)),
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
       isDirty: true,
     }));
     get().triggerAutoSave();
   },
 
   removeElement: (id) => {
+    const prev = cloneStructure(get().structure);
     set(state => ({
       structure: state.structure.filter(e => e.id !== id),
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
       isDirty: true,
     }));
     get().triggerAutoSave();
   },
 
   toggleElement: (id) => {
+    const prev = cloneStructure(get().structure);
     set(state => ({
       structure: state.structure.map(e => (e.id === id ? { ...e, enabled: !e.enabled } : e)),
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
       isDirty: true,
     }));
     get().triggerAutoSave();
   },
 
   reorderElements: (oldIndex, newIndex) => {
+    const prev = cloneStructure(get().structure);
     const items = [...get().structure];
     const [moved] = items.splice(oldIndex, 1);
     items.splice(newIndex, 0, moved);
-    set({ structure: items, isDirty: true });
+    set(state => ({
+      structure: items,
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
+      isDirty: true,
+    }));
     get().triggerAutoSave();
+  },
+
+  undo: () => {
+    const { past, structure, future } = get();
+    if (past.length === 0) return;
+    const previous = past[past.length - 1];
+    set({
+      structure: previous,
+      past: past.slice(0, -1),
+      future: [cloneStructure(structure), ...future].slice(0, MAX_HISTORY),
+      isDirty: true,
+    });
+    get().triggerAutoSave();
+  },
+
+  redo: () => {
+    const { past, structure, future } = get();
+    if (future.length === 0) return;
+    const next = future[0];
+    set({
+      structure: next,
+      past: [...past, cloneStructure(structure)].slice(-MAX_HISTORY),
+      future: future.slice(1),
+      isDirty: true,
+    });
+    get().triggerAutoSave();
+  },
+
+  loadVersions: async (promptId) => {
+    const targetId = promptId || get().activePromptId;
+    if (!targetId) return;
+    const versions = await db.versions
+      .where('promptId')
+      .equals(targetId)
+      .reverse()
+      .sortBy('createdAt');
+    set({ versions });
+  },
+
+  saveSnapshot: async () => {
+    const { activePromptId, structure } = get();
+    if (!activePromptId) return null;
+
+    const snapshot: Version = {
+      id: generateId('ver'),
+      promptId: activePromptId,
+      structure: cloneStructure(structure),
+      isAutoSave: false,
+      createdAt: Date.now(),
+    };
+
+    await db.versions.add(snapshot);
+    await get().loadVersions(activePromptId);
+    return snapshot;
+  },
+
+  restoreVersion: async (versionId) => {
+    const version = await db.versions.get(versionId);
+    if (!version) return;
+    const prev = cloneStructure(get().structure);
+    set(state => ({
+      structure: cloneStructure(version.structure),
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
+      isDirty: true,
+    }));
+    await get().savePromptNow();
+  },
+
+  deleteVersion: async (versionId) => {
+    const { activePromptId } = get();
+    if (!activePromptId) return;
+    const prompt = await db.prompts.get(activePromptId);
+    if (prompt?.currentVersionId === versionId) return;
+    await db.versions.delete(versionId);
+    await get().loadVersions(activePromptId);
   },
 
   setControlValue: (name, value) => {
@@ -157,6 +296,73 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
       isDirty: true,
     }));
     get().triggerAutoSave();
+  },
+
+  saveControlPreset: (name) => {
+    const preset: ControlPreset = {
+      id: generateId('preset'),
+      name: name.trim() || 'Untitled Preset',
+      controlValues: JSON.parse(JSON.stringify(get().controlValues)),
+      createdAt: Date.now(),
+    };
+    set(state => ({
+      controlPresets: [...state.controlPresets, preset],
+      isDirty: true,
+    }));
+    get().triggerAutoSave();
+    return preset;
+  },
+
+  loadControlPreset: (presetId) => {
+    const preset = get().controlPresets.find(p => p.id === presetId);
+    if (!preset) return;
+    set(state => ({
+      controlValues: {
+        ...state.controlValues,
+        ...JSON.parse(JSON.stringify(preset.controlValues)),
+      },
+      isDirty: true,
+    }));
+    get().triggerAutoSave();
+  },
+
+  deleteControlPreset: (presetId) => {
+    set(state => ({
+      controlPresets: state.controlPresets.filter(p => p.id !== presetId),
+      isDirty: true,
+    }));
+    get().triggerAutoSave();
+  },
+
+  rerollRandomControls: () => {
+    const { structure, variables, temporarilyUnlinkedElements } = get();
+    const rolled: Record<string, string> = {};
+
+    for (const elem of structure) {
+      if (!elem.enabled) continue;
+      let content = elem.content;
+      if (elem.linkedVariable && !temporarilyUnlinkedElements.includes(elem.id)) {
+        content = variables[elem.linkedVariable] ?? content;
+      }
+      const controls = parseControlSyntax(content);
+      for (const ctrl of controls) {
+        if (ctrl.element.type === 'random' && ctrl.element.options && ctrl.element.options.length > 0) {
+          const opts = ctrl.element.options;
+          const pick = opts[Math.floor(Math.random() * opts.length)];
+          rolled[ctrl.element.name] = pick;
+        }
+      }
+    }
+
+    if (Object.keys(rolled).length > 0) {
+      set(state => ({
+        controlValues: { ...state.controlValues, ...rolled },
+        isDirty: true,
+      }));
+      get().triggerAutoSave();
+    }
+
+    return rolled;
   },
 
   toggleStarControl: (elementId, controlName) => {
@@ -204,8 +410,11 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
   },
 
   linkElementToVariable: (elementId, variableName) => {
+    const prev = cloneStructure(get().structure);
     set(state => ({
       structure: state.structure.map(e => (e.id === elementId ? { ...e, linkedVariable: variableName } : e)),
+      past: [...state.past, prev].slice(-MAX_HISTORY),
+      future: [],
       isDirty: true,
     }));
     get().triggerAutoSave();
@@ -240,19 +449,26 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
   setPreviewMode: (previewMode) => set({ previewMode }),
 
   savePromptNow: async () => {
-    const { activePromptId, structure, controlValues, starredControls, starredTextBoxes, collapsedCards, temporarilyUnlinkedElements } = get();
+    const {
+      activePromptId,
+      structure,
+      controlValues,
+      starredControls,
+      starredTextBoxes,
+      collapsedCards,
+      temporarilyUnlinkedElements,
+      controlPresets,
+    } = get();
     if (!activePromptId) return;
 
     const prompt = await db.prompts.get(activePromptId);
     if (!prompt) return;
 
-    // Update active version
     await db.versions.update(prompt.currentVersionId, {
       structure,
       isAutoSave: false,
     });
 
-    // Update prompt UI state
     await db.promptUIStates.put({
       promptId: activePromptId,
       starredControls,
@@ -260,6 +476,7 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
       uiGlobalControlValues: controlValues,
       uiCollapsedByElementId: collapsedCards,
       temporarilyUnlinkedElements,
+      controlPresets,
     });
 
     await db.prompts.update(activePromptId, { updatedAt: Date.now() });
@@ -291,7 +508,6 @@ export const usePromptStore = create<PromptStoreState>((set, get) => ({
     return chunks.join('\n\n');
   },
 
-  // Helper debounced autosave trigger
   triggerAutoSave: () => {
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => {

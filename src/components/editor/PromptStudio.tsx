@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -27,8 +27,12 @@ import {
   Check,
   ChevronLeft,
   Sparkles,
-  Eye,
   PanelRight,
+  Undo2,
+  Redo2,
+  History,
+  Bookmark,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -40,14 +44,22 @@ export function PromptStudio() {
     starredTextBoxes,
     collapsedCards,
     temporarilyUnlinkedElements,
+    controlPresets,
     variables,
+    past,
+    future,
     isDirty,
     addElement,
     updateElement,
     removeElement,
     toggleElement,
     reorderElements,
+    undo,
+    redo,
     setControlValue,
+    saveControlPreset,
+    loadControlPreset,
+    deleteControlPreset,
     toggleStarControl,
     toggleStarTextBox,
     toggleCardCollapse,
@@ -62,7 +74,41 @@ export function PromptStudio() {
     showStudioPreview,
     toggleStudioPreview,
     showMiniGallery,
+    setIsVersionHistoryOpen,
   } = useUIStore();
+
+  const [presetName, setPresetName] = useState('');
+
+  // Undo/Redo keyboard shortcuts (skipped when typing inside inputs/textareas)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (e.shiftKey) {
+          e.preventDefault();
+          redo();
+        } else {
+          e.preventDefault();
+          undo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undo, redo]);
+
+  const handleSavePreset = () => {
+    if (!presetName.trim()) return;
+    saveControlPreset(presetName.trim());
+    toast.success(`Saved preset "${presetName.trim()}"`);
+    setPresetName('');
+  };
 
   const activePrompt = prompts.find(p => p.id === selectedPromptId);
 
@@ -104,6 +150,55 @@ export function PromptStudio() {
 
   const StructuralBlocksContent = (
     <div className="p-4 sm:p-5 space-y-3.5 max-w-4xl mx-auto">
+      {/* Control Presets Bar */}
+      <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-zinc-900/50 border border-zinc-800/80">
+        <span className="text-[11px] font-medium text-zinc-400 flex items-center gap-1 shrink-0">
+          <Bookmark className="w-3.5 h-3.5 text-zinc-400" /> Presets:
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+          {controlPresets.map(preset => (
+            <div
+              key={preset.id}
+              className="flex items-center rounded-md bg-zinc-950 border border-zinc-800 overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  loadControlPreset(preset.id);
+                  toast.success(`Applied preset "${preset.name}"`);
+                }}
+                className="px-2 py-0.5 text-[11px] text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+              >
+                {preset.name}
+              </button>
+              <button
+                type="button"
+                title={`Delete preset ${preset.name}`}
+                onClick={() => deleteControlPreset(preset.id)}
+                className="px-1 py-0.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-900 cursor-pointer"
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <input
+            type="text"
+            value={presetName}
+            onChange={e => setPresetName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') handleSavePreset();
+            }}
+            placeholder="Preset name..."
+            className="w-28 px-2 py-1 rounded-md bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+          />
+          <Button size="xs" variant="secondary" onClick={handleSavePreset} disabled={!presetName.trim()} className="h-6 text-[11px]">
+            Save Preset
+          </Button>
+        </div>
+      </div>
+
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={structure.map(e => e.id)} strategy={verticalListSortingStrategy}>
           {structure.map(element => (
@@ -229,6 +324,33 @@ export function PromptStudio() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={past.length === 0}
+            title="Undo (Ctrl+Z)"
+            className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={future.length === 0}
+            title="Redo (Ctrl+Y)"
+            className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsVersionHistoryOpen(true)}
+            title="Version History & Snapshots"
+            className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" />
+          </button>
+
           <Button
             size="sm"
             variant={isDirty ? 'primary' : 'secondary'}
@@ -259,16 +381,28 @@ export function PromptStudio() {
         {showStudioPreview ? (
           <ResizablePanelGroup
             direction="horizontal"
-            autoSaveId="ps2-studio-panels"
+            autoSaveId="ps2-studio-panels-v2"
             className="h-full w-full"
           >
-            <ResizablePanel defaultSize={65} minSize={40} style={{ overflow: 'hidden' }}>
+            <ResizablePanel
+              id="studio-blocks-panel"
+              order={1}
+              defaultSize={65}
+              minSize={40}
+              style={{ overflow: 'hidden' }}
+            >
               <div className="h-full w-full overflow-y-auto">
                 {StructuralBlocksContent}
               </div>
             </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={35} minSize={25} style={{ overflow: 'hidden' }}>
+            <ResizableHandle withHandle id="handle-studio-split" />
+            <ResizablePanel
+              id="studio-preview-panel"
+              order={2}
+              defaultSize={35}
+              minSize={25}
+              style={{ overflow: 'hidden' }}
+            >
               <PreviewPanel />
             </ResizablePanel>
           </ResizablePanelGroup>

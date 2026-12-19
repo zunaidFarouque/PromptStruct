@@ -13,6 +13,8 @@ import { GalleryView } from '@/components/gallery/GalleryView';
 import { AssetInspectorModal } from '@/components/gallery/AssetInspectorModal';
 import { ImportExportModal } from '@/components/modals/ImportExportModal';
 import { CommandPalette } from '@/components/modals/CommandPalette';
+import { VariablesEditorModal } from '@/components/modals/VariablesEditorModal';
+import { VersionHistoryModal } from '@/components/modals/VersionHistoryModal';
 
 import { Toaster, toast } from 'sonner';
 
@@ -99,6 +101,8 @@ export default function App() {
       <AssetInspectorModal />
       <ImportExportModal />
       <CommandPalette />
+      <VariablesEditorModal />
+      <VersionHistoryModal />
       <Toaster position="bottom-right" richColors theme="dark" />
     </div>
   );

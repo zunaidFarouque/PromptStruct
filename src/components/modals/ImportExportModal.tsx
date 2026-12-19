@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { usePromptStore } from '@/stores/promptStore';
 import { useGalleryStore } from '@/stores/galleryStore';
 import { db } from '@/lib/db';
+import {
+  buildWorkspaceExport,
+  detectImportConflicts,
+  importBundleWithStrategy,
+} from '@/utils/backupUtils';
+import { isFolderSyncSupported, saveWorkspaceToFolder } from '@/utils/folderSync';
+import type { ImportConflict, ImportConflictStrategy } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Download,
@@ -12,50 +19,66 @@ import {
   FolderArchive,
   Layers,
   Sparkles,
+  FolderSync,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function ImportExportModal() {
   const { isImportExportModalOpen, setIsImportExportModalOpen } = useUIStore();
-  const { selectedProjectId } = useWorkspaceStore();
+  const { selectedProjectId, loadWorkspaceData } = useWorkspaceStore();
   const { activePromptId } = usePromptStore();
-  const { loadWorkspaceData } = useWorkspaceStore();
   const { loadGalleryData } = useGalleryStore();
 
   const [activeTab, setActiveTab] = useState<'export' | 'import'>('export');
+  const [includeAssets, setIncludeAssets] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pendingImportData, setPendingImportData] = useState<any | null>(null);
+  const [conflicts, setConflicts] = useState<ImportConflict[]>([]);
+  const [conflictStrategy, setConflictStrategy] = useState<ImportConflictStrategy>('overwrite');
+
+  const folderSyncAvailable = isFolderSyncSupported();
+
+  useEffect(() => {
+    if (!isImportExportModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsImportExportModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isImportExportModalOpen, setIsImportExportModalOpen]);
 
   if (!isImportExportModalOpen) return null;
 
+  const downloadJSON = (data: any, filename: string) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleExportWorkspace = async () => {
     try {
-      const workspace = (await db.workspaces.toArray())[0];
-      const folders = await db.folders.toArray();
-      const allProjects = await db.projects.toArray();
-      const prompts = await db.prompts.toArray();
-      const versions = await db.versions.toArray();
-      const allVars = await db.variables.toArray();
-      const runs = await db.runs.toArray();
-
-      const varMap: Record<string, string> = {};
-      allVars.forEach(v => { varMap[v.name] = v.value; });
-
-      const payload = {
-        version: '2.0',
-        workspace,
-        folders,
-        projects: allProjects,
-        prompts,
-        versions,
-        variables: varMap,
-        runs,
-        exportedAt: new Date().toISOString(),
-      };
-
+      const payload = await buildWorkspaceExport({ includeAssets });
       downloadJSON(payload, `PromptStruct_Workspace_${Date.now()}.json`);
-      toast.success('Workspace exported');
+      toast.success(includeAssets ? 'Full workspace & images exported' : 'Workspace exported');
     } catch (err: any) {
       toast.error(`Export failed: ${err.message}`);
+    }
+  };
+
+  const handleSaveToFolder = async () => {
+    try {
+      const payload = await buildWorkspaceExport({ includeAssets });
+      const { filename, folderName } = await saveWorkspaceToFolder(payload);
+      toast.success(`Saved ${filename} to "${folderName}"`);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        toast.error(err.message || 'Folder save failed');
+      }
     }
   };
 
@@ -68,6 +91,8 @@ export function ImportExportModal() {
       const promptIds = projectPrompts.map(p => p.id);
       const versions = await db.versions.where('promptId').anyOf(promptIds).toArray();
       const runs = await db.runs.where('projectId').equals(selectedProjectId).toArray();
+      const allUIStates = await db.promptUIStates.toArray();
+      const promptUIStates = allUIStates.filter(s => promptIds.includes(s.promptId));
 
       const payload = {
         version: '2.0',
@@ -75,6 +100,7 @@ export function ImportExportModal() {
         prompts: projectPrompts,
         versions,
         runs,
+        promptUIStates,
         exportedAt: new Date().toISOString(),
       };
 
@@ -92,12 +118,14 @@ export function ImportExportModal() {
       if (!prompt) return;
       const versions = await db.versions.where('promptId').equals(activePromptId).toArray();
       const runs = await db.runs.where('promptId').equals(activePromptId).toArray();
+      const uiState = await db.promptUIStates.get(activePromptId);
 
       const payload = {
         version: '2.0',
         prompt,
         versions,
         runs,
+        promptUIStates: uiState ? [uiState] : [],
         exportedAt: new Date().toISOString(),
       };
 
@@ -108,14 +136,27 @@ export function ImportExportModal() {
     }
   };
 
-  const downloadJSON = (data: any, filename: string) => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  const executeImport = async (data: any, strategy: ImportConflictStrategy) => {
+    try {
+      setImportStatus('Importing...');
+      const summary = await importBundleWithStrategy(data, strategy);
+      await loadWorkspaceData();
+      await loadGalleryData();
+      setPendingImportData(null);
+      setConflicts([]);
+      setImportStatus(
+        `Imported ${summary.projectsImported} project(s), ${summary.promptsImported} prompt(s)` +
+          (summary.assetsImported ? `, ${summary.assetsImported} image(s)` : '') +
+          (summary.skipped ? `, skipped ${summary.skipped}` : '')
+      );
+      toast.success('Data imported');
+      setTimeout(() => {
+        setIsImportExportModalOpen(false);
+      }, 900);
+    } catch (err: any) {
+      setImportStatus(`Import error: ${err.message}`);
+      toast.error(`Import failed: ${err.message}`);
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -127,37 +168,14 @@ export function ImportExportModal() {
       const text = await file.text();
       const data = JSON.parse(text);
 
-      if (data.projects && Array.isArray(data.projects)) {
-        for (const p of data.projects) await db.projects.put(p);
-        if (data.folders) for (const f of data.folders) await db.folders.put(f);
-        if (data.prompts) for (const pr of data.prompts) await db.prompts.put(pr);
-        if (data.versions) for (const v of data.versions) await db.versions.put(v);
-        if (data.variables) {
-          for (const [k, v] of Object.entries(data.variables)) {
-            await db.variables.put({ name: k, value: String(v), updatedAt: Date.now() });
-          }
-        }
-        if (data.runs) for (const r of data.runs) await db.runs.put(r);
-      } else if (data.project) {
-        await db.projects.put(data.project);
-        if (data.prompts) for (const pr of data.prompts) await db.prompts.put(pr);
-        if (data.versions) for (const v of data.versions) await db.versions.put(v);
-        if (data.runs) for (const r of data.runs) await db.runs.put(r);
-      } else if (data.prompt) {
-        await db.prompts.put(data.prompt);
-        if (data.versions) for (const v of data.versions) await db.versions.put(v);
-        if (data.runs) for (const r of data.runs) await db.runs.put(r);
+      const foundConflicts = await detectImportConflicts(data);
+      if (foundConflicts.length > 0) {
+        setPendingImportData(data);
+        setConflicts(foundConflicts);
+        setImportStatus(null);
       } else {
-        throw new Error('Unrecognized JSON format');
+        await executeImport(data, 'overwrite');
       }
-
-      await loadWorkspaceData();
-      await loadGalleryData();
-      setImportStatus('Import completed!');
-      toast.success('Data imported');
-      setTimeout(() => {
-        setIsImportExportModalOpen(false);
-      }, 1000);
     } catch (err: any) {
       setImportStatus(`Import error: ${err.message}`);
       toast.error(`Import failed: ${err.message}`);
@@ -167,8 +185,15 @@ export function ImportExportModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl">
+    <div
+      data-testid="import-export-backdrop"
+      onClick={() => setIsImportExportModalOpen(false)}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
           <div className="flex items-center gap-2">
@@ -178,7 +203,7 @@ export function ImportExportModal() {
           <button
             type="button"
             onClick={() => setIsImportExportModalOpen(false)}
-            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -210,8 +235,19 @@ export function ImportExportModal() {
         {activeTab === 'export' ? (
           <div className="space-y-3">
             <p className="text-xs text-zinc-400">
-              Download portable JSON bundles for backups or transferring across devices.
+              Download portable JSON bundles including starred controls, presets, and run history.
             </p>
+
+            {/* Optional Images Toggle */}
+            <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-950/70 border border-zinc-800 cursor-pointer text-xs">
+              <span className="text-zinc-300">Include Gallery images (base64, larger file)</span>
+              <input
+                type="checkbox"
+                checked={includeAssets}
+                onChange={e => setIncludeAssets(e.target.checked)}
+                className="accent-zinc-100"
+              />
+            </label>
 
             <div className="space-y-2">
               <button
@@ -224,10 +260,34 @@ export function ImportExportModal() {
                     Full Workspace Export
                   </div>
                   <div className="text-[11px] text-zinc-500">
-                    Includes all folders, projects, prompts, and run history
+                    Folders, projects, prompts, UI states, presets, and run history
                   </div>
                 </div>
                 <Download className="w-4 h-4 text-zinc-400" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSaveToFolder}
+                disabled={!folderSyncAvailable}
+                title={
+                  folderSyncAvailable
+                    ? 'Write backup JSON directly into a local folder'
+                    : 'Not supported in this browser (requires File System Access API)'
+                }
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-600 transition-colors text-left cursor-pointer group disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <div>
+                  <div className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                    Save Backup to Local Folder
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {folderSyncAvailable
+                      ? 'Sync JSON directly to a folder on disk (no cloud needed)'
+                      : 'Unavailable in this browser — use JSON download instead'}
+                  </div>
+                </div>
+                <FolderSync className="w-4 h-4 text-zinc-400" />
               </button>
 
               <button
@@ -241,7 +301,7 @@ export function ImportExportModal() {
                     Export Selected Project
                   </div>
                   <div className="text-[11px] text-zinc-500">
-                    Packages current project with its prompts and versions
+                    Packages current project with prompts, versions, and UI states
                   </div>
                 </div>
                 <Layers className="w-4 h-4 text-zinc-400" />
@@ -258,7 +318,7 @@ export function ImportExportModal() {
                     Export Active Prompt Recipe
                   </div>
                   <div className="text-[11px] text-zinc-500">
-                    Single prompt structure with dynamic controls
+                    Single prompt structure with dynamic controls and presets
                   </div>
                 </div>
                 <Sparkles className="w-4 h-4 text-zinc-400" />
@@ -271,14 +331,62 @@ export function ImportExportModal() {
               Restore a workspace, project, or prompt from any previously exported JSON file.
             </p>
 
-            <label className="border-2 border-dashed border-zinc-700 hover:border-zinc-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors bg-zinc-950/50">
-              <FileJson className="w-10 h-10 text-zinc-400 mb-2" />
-              <span className="text-xs font-semibold text-zinc-200">
-                Click to browse or drop JSON file here
-              </span>
-              <span className="text-[10px] text-zinc-500 mt-1">Supports V1 & V2 PromptStruct exports</span>
-              <input type="file" accept=".json,application/json" onChange={handleImportFile} className="hidden" />
-            </label>
+            {pendingImportData && conflicts.length > 0 ? (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-100">
+                    Found <strong>{conflicts.length}</strong> existing item(s) with matching IDs. How should conflicts be handled?
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {(['overwrite', 'skip', 'duplicate'] as ImportConflictStrategy[]).map(opt => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setConflictStrategy(opt)}
+                      className={`py-1.5 px-2 rounded-lg border capitalize cursor-pointer font-medium ${
+                        conflictStrategy === opt
+                          ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                          : 'bg-zinc-950 text-zinc-300 border-zinc-700 hover:border-zinc-500'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      setPendingImportData(null);
+                      setConflicts([]);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    onClick={() => executeImport(pendingImportData, conflictStrategy)}
+                  >
+                    Apply & Import
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <label className="border-2 border-dashed border-zinc-700 hover:border-zinc-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors bg-zinc-950/50">
+                <FileJson className="w-10 h-10 text-zinc-400 mb-2" />
+                <span className="text-xs font-semibold text-zinc-200">
+                  Click to browse or drop JSON file here
+                </span>
+                <span className="text-[10px] text-zinc-500 mt-1">Supports V1 & V2 PromptStruct exports</span>
+                <input type="file" accept=".json,application/json" onChange={handleImportFile} className="hidden" />
+              </label>
+            )}
 
             {importStatus && (
               <div className="p-2.5 rounded-lg bg-zinc-950 text-xs font-mono text-zinc-300 border border-zinc-800">

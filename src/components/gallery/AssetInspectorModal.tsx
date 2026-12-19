@@ -27,12 +27,27 @@ export function AssetInspectorModal() {
     runs,
     deleteAsset,
     toggleFavoriteAsset,
+    rateAsset,
+    updateRunMetadata,
     restoreRunIntoEditor,
   } = useGalleryStore();
 
   const { setPrimaryView } = useUIStore();
   const [copied, setCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [seedDraft, setSeedDraft] = useState('');
+  const [ratioDraft, setRatioDraft] = useState('');
+  const [notesDraft, setNotesDraft] = useState('');
+
+  const run = selectedAsset ? runs.find(r => r.id === selectedAsset.runId) : undefined;
+
+  useEffect(() => {
+    setConfirmingDelete(false);
+    setSeedDraft(run?.seed || '');
+    setRatioDraft(run?.aspectRatio || '');
+    setNotesDraft(run?.notes || '');
+  }, [selectedAsset?.id, run?.seed, run?.aspectRatio, run?.notes]);
 
   useEffect(() => {
     if (!selectedAsset) return;
@@ -46,8 +61,6 @@ export function AssetInspectorModal() {
   }, [selectedAsset, setSelectedAsset]);
 
   if (!selectedAsset) return null;
-
-  const run = runs.find(r => r.id === selectedAsset.runId);
 
   const handleCopyPrompt = async () => {
     if (!run?.renderedPrompt) return;
@@ -107,12 +120,21 @@ export function AssetInspectorModal() {
     }
   };
 
-  const handleDelete = async () => {
-    if (confirm('Delete this image from gallery?')) {
-      await deleteAsset(selectedAsset.id);
-      setSelectedAsset(null);
-      toast.success('Image deleted');
-    }
+  const handleSaveDetails = async () => {
+    if (!run) return;
+    await updateRunMetadata(run.id, {
+      seed: seedDraft.trim() || undefined,
+      aspectRatio: ratioDraft.trim() || undefined,
+      notes: notesDraft.trim() || undefined,
+    });
+    toast.success('Run details saved');
+  };
+
+  const handleConfirmDelete = async () => {
+    await deleteAsset(selectedAsset.id);
+    setSelectedAsset(null);
+    setConfirmingDelete(false);
+    toast.success('Image deleted');
   };
 
   return (
@@ -194,6 +216,76 @@ export function AssetInspectorModal() {
               )}
             </div>
 
+            {/* Star Rating */}
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950 border border-zinc-800">
+              <span className="text-[11px] font-medium text-zinc-400">Rating</span>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map(star => (
+                  <button
+                    key={star}
+                    type="button"
+                    title={`Rate ${star} stars`}
+                    onClick={() => rateAsset(selectedAsset.id, selectedAsset.rating === star ? 0 : star)}
+                    className="p-0.5 cursor-pointer transition-transform hover:scale-110"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        (selectedAsset.rating || 0) >= star
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-zinc-600 hover:text-amber-300'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Editable Run Metadata (Seed, Aspect Ratio, Notes) */}
+            {run && (
+              <div className="space-y-2 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-medium text-zinc-400">Seed</span>
+                    <input
+                      aria-label="Seed"
+                      type="text"
+                      value={seedDraft}
+                      onChange={e => setSeedDraft(e.target.value)}
+                      placeholder="e.g. 4242"
+                      className="w-full px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-medium text-zinc-400">Aspect Ratio</span>
+                    <input
+                      aria-label="Aspect Ratio"
+                      type="text"
+                      value={ratioDraft}
+                      onChange={e => setRatioDraft(e.target.value)}
+                      placeholder="e.g. 16:9"
+                      className="w-full px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                    />
+                  </label>
+                </div>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-medium text-zinc-400">Notes</span>
+                  <textarea
+                    aria-label="Notes"
+                    rows={2}
+                    value={notesDraft}
+                    onChange={e => setNotesDraft(e.target.value)}
+                    placeholder="What worked or needs tweaking..."
+                    className="w-full px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-500 resize-y"
+                  />
+                </label>
+                <div className="flex justify-end">
+                  <Button size="xs" variant="secondary" onClick={handleSaveDetails} className="h-6 text-[11px]">
+                    Save Details
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Prompt Text */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -252,15 +344,36 @@ export function AssetInspectorModal() {
                 Save with Recipe
               </Button>
 
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleDelete}
-                className="w-full text-xs"
-              >
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
-                Delete
-              </Button>
+              {confirmingDelete ? (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={handleConfirmDelete}
+                    className="w-full text-[11px]"
+                  >
+                    Confirm Delete
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="w-full text-[11px]"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="w-full text-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                  Delete
+                </Button>
+              )}
             </div>
           </div>
         </div>

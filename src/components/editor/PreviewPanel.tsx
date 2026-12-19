@@ -12,17 +12,21 @@ import {
   Sparkles,
   Upload,
   Clock,
+  Dices,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 
 export function PreviewPanel() {
-  const { previewMode, setPreviewMode, getRenderedPrompt } = usePromptStore();
+  const { previewMode, setPreviewMode, getRenderedPrompt, rerollRandomControls } = usePromptStore();
   const { recordRun, attachAsset, assets, runs } = useGalleryStore();
   const { selectedGenerator, setSelectedGenerator, setPrimaryView } = useUIStore();
 
   const [copied, setCopied] = useState(false);
   const [isLoggingRun, setIsLoggingRun] = useState(false);
+  const [seed, setSeed] = useState('');
+  const [aspectRatio, setAspectRatio] = useState('');
+  const [notes, setNotes] = useState('');
 
   const attachedRunIds = new Set(assets.map(a => a.runId));
   const pendingCount = runs.filter(r => !attachedRunIds.has(r.id)).length;
@@ -43,8 +47,38 @@ export function PreviewPanel() {
         origin: { y: 0.8 },
       });
 
-      await recordRun(selectedGenerator);
+      await recordRun(
+        selectedGenerator,
+        seed.trim() || undefined,
+        aspectRatio.trim() || undefined,
+        notes.trim() || undefined
+      );
       toast.success(`Prompt copied & queued as placeholder (${selectedGenerator})`);
+    } catch {
+      toast.error('Failed to copy prompt');
+    }
+  };
+
+  const handleRollAndCopy = async () => {
+    const rolled = rerollRandomControls();
+    const nextPrompt = getRenderedPrompt();
+    if (!nextPrompt) return;
+    try {
+      await navigator.clipboard.writeText(nextPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      await recordRun(
+        selectedGenerator,
+        seed.trim() || undefined,
+        aspectRatio.trim() || undefined,
+        notes.trim() || undefined
+      );
+      const count = Object.keys(rolled).length;
+      toast.success(
+        count > 0
+          ? `Rerolled ${count} random control(s) & copied`
+          : 'Copied prompt (no {{random:...}} controls found)'
+      );
     } catch {
       toast.error('Failed to copy prompt');
     }
@@ -54,7 +88,12 @@ export function PreviewPanel() {
     if (!renderedPrompt) return;
     try {
       setIsLoggingRun(true);
-      await recordRun(selectedGenerator);
+      await recordRun(
+        selectedGenerator,
+        seed.trim() || undefined,
+        aspectRatio.trim() || undefined,
+        notes.trim() || undefined
+      );
       toast.success(`Added placeholder to Gallery queue (${selectedGenerator})`);
     } catch (err: any) {
       toast.error(`Failed to queue placeholder: ${err.message}`);
@@ -155,6 +194,31 @@ export function PreviewPanel() {
           </select>
         </div>
 
+        {/* Optional Run Metadata */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <input
+            type="text"
+            value={seed}
+            onChange={e => setSeed(e.target.value)}
+            placeholder="Seed (optional)"
+            className="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+          />
+          <input
+            type="text"
+            value={aspectRatio}
+            onChange={e => setAspectRatio(e.target.value)}
+            placeholder="Ratio (e.g. 16:9)"
+            className="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+          />
+        </div>
+        <input
+          type="text"
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder="Run notes (optional)"
+          className="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+        />
+
         {/* Buttons */}
         <div className="grid grid-cols-2 gap-2">
           <Button
@@ -195,8 +259,20 @@ export function PreviewPanel() {
           </label>
         </div>
 
-        {/* Explicit Queue Placeholder Action */}
+        {/* Explicit Roll & Queue Placeholder Actions */}
         <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleRollAndCopy}
+            disabled={!renderedPrompt}
+            className="text-[11px] h-7.5 shrink-0"
+            title="Reroll {{random:...}} controls and copy prompt"
+          >
+            <Dices className="w-3.5 h-3.5 mr-1 text-zinc-300" />
+            Roll & Copy
+          </Button>
+
           <Button
             variant="outline"
             size="sm"

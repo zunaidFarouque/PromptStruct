@@ -32,6 +32,8 @@ interface GalleryStoreState {
 
   recordRun: (modelProfile?: string, seed?: string, aspectRatio?: string, notes?: string) => Promise<RunRecord>;
   attachAsset: (file: Blob, runId?: string, promptId?: string, projectId?: string) => Promise<Asset>;
+  updateRunMetadata: (runId: string, updates: Partial<Pick<RunRecord, 'seed' | 'aspectRatio' | 'notes'>>) => Promise<void>;
+  rateAsset: (assetId: string, rating: number) => Promise<void>;
   deleteAsset: (assetId: string) => Promise<void>;
   deleteRun: (runId: string) => Promise<void>;
   clearPendingRuns: () => Promise<void>;
@@ -135,16 +137,38 @@ export const useGalleryStore = create<GalleryStoreState>((set, get) => ({
     const prompt = finalPromptId ? await db.prompts.get(finalPromptId) : null;
     const finalProjectId = projectId || prompt?.projectId || wsState.selectedProjectId || '';
 
-    // If metadata contains promptstruct run data, check if we can reconstruct
+    // If metadata contains promptstruct run data and no explicit runId was supplied, reconstruct a RunRecord
     let finalRunId = runId;
     if (!finalRunId) {
-      // Find latest run for this prompt, or create one
-      const existingRuns = await db.runs.where('promptId').equals(finalPromptId).reverse().sortBy('createdAt');
-      if (existingRuns.length > 0) {
-        finalRunId = existingRuns[0].id;
+      if (metadata && (metadata.prompt || metadata.rawPrompt)) {
+        const reconstructedRun: RunRecord = {
+          id: generateId('run'),
+          promptId: finalPromptId,
+          promptName: metadata.promptName || prompt?.name || 'Imported Image Recipe',
+          projectId: finalProjectId,
+          projectName: metadata.projectName || 'Imported Metadata',
+          versionId: prompt?.currentVersionId || '',
+          renderedPrompt: String(metadata.prompt || metadata.rawPrompt || ''),
+          controlValues: metadata.controlValues || {},
+          structureSnapshot: Array.isArray(metadata.structure) ? metadata.structure : [],
+          modelProfile: metadata.modelProfile,
+          seed: metadata.seed,
+          aspectRatio: metadata.aspectRatio,
+          notes: metadata.notes,
+          createdAt: Date.now(),
+        };
+        await db.runs.add(reconstructedRun);
+        set(state => ({ runs: [reconstructedRun, ...state.runs] }));
+        finalRunId = reconstructedRun.id;
       } else {
-        const newRun = await get().recordRun();
-        finalRunId = newRun.id;
+        // Find latest run for this prompt, or create one
+        const existingRuns = await db.runs.where('promptId').equals(finalPromptId).reverse().sortBy('createdAt');
+        if (existingRuns.length > 0) {
+          finalRunId = existingRuns[0].id;
+        } else {
+          const newRun = await get().recordRun();
+          finalRunId = newRun.id;
+        }
       }
     }
 
@@ -166,6 +190,26 @@ export const useGalleryStore = create<GalleryStoreState>((set, get) => ({
     await db.assets.add(asset);
     set(state => ({ assets: [asset, ...state.assets] }));
     return asset;
+  },
+
+  updateRunMetadata: async (runId, updates) => {
+    const existing = await db.runs.get(runId);
+    if (!existing) return;
+    await db.runs.update(runId, updates);
+    set(state => ({
+      runs: state.runs.map(r => (r.id === runId ? { ...r, ...updates } : r)),
+    }));
+  },
+
+  rateAsset: async (assetId, rating) => {
+    const clamped = Math.max(0, Math.min(5, Math.round(rating)));
+    const existing = await db.assets.get(assetId);
+    if (!existing) return;
+    await db.assets.update(assetId, { rating: clamped });
+    set(state => ({
+      assets: state.assets.map(a => (a.id === assetId ? { ...a, rating: clamped } : a)),
+      selectedAsset: state.selectedAsset?.id === assetId ? { ...state.selectedAsset, rating: clamped } : state.selectedAsset,
+    }));
   },
 
   deleteAsset: async (assetId) => {

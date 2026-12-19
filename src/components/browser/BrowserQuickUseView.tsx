@@ -436,14 +436,26 @@ export function BrowserQuickUseView() {
               /* Both visible: Resizable split */
               <ResizablePanelGroup
                 direction="horizontal"
-                autoSaveId="ps2-direct-use-panels"
+                autoSaveId="ps2-direct-use-panels-v2"
                 className="h-full w-full"
               >
-                <ResizablePanel defaultSize={48} minSize={25} className="overflow-y-auto">
+                <ResizablePanel
+                  id="direct-use-mini-editor"
+                  order={1}
+                  defaultSize={48}
+                  minSize={25}
+                  className="overflow-y-auto"
+                >
                   <MiniStructureEditor />
                 </ResizablePanel>
-                <ResizableHandle withHandle />
-                <ResizablePanel defaultSize={52} minSize={30} className="overflow-hidden">
+                <ResizableHandle withHandle id="handle-direct-use-split" />
+                <ResizablePanel
+                  id="direct-use-preview"
+                  order={2}
+                  defaultSize={52}
+                  minSize={30}
+                  className="overflow-hidden"
+                >
                   <PreviewPanel />
                 </ResizablePanel>
               </ResizablePanelGroup>
@@ -489,31 +501,48 @@ export function BrowserQuickUseView() {
       <div className="hidden md:flex w-full h-full overflow-hidden">
         <ResizablePanelGroup
           direction="horizontal"
-          autoSaveId="ps2-browser-main-panels"
+          autoSaveId="ps2-browser-main-panels-v2"
           className="h-full w-full"
         >
-          {/* Panel 1: Projects & Folders (Conditionally Rendered) */}
+          {/* Panel 1: Projects & Folders (direct child with stable id/order) */}
           {showProjectsPanel && (
-            <>
-              <ResizablePanel defaultSize={20} minSize={14} maxSize={35}>
-                {ProjectsPanelContent}
-              </ResizablePanel>
-              <ResizableHandle withHandle />
-            </>
+            <ResizablePanel
+              id="browser-projects-panel"
+              order={1}
+              defaultSize={20}
+              minSize={14}
+              maxSize={35}
+            >
+              {ProjectsPanelContent}
+            </ResizablePanel>
+          )}
+          {showProjectsPanel && (
+            <ResizableHandle withHandle id="handle-projects-prompts" />
           )}
 
-          {/* Panel 2: Prompts in Project (Conditionally Rendered) */}
+          {/* Panel 2: Prompts in Project (direct child with stable id/order) */}
           {showPromptsPanel && (
-            <>
-              <ResizablePanel defaultSize={25} minSize={18} maxSize={40}>
-                {PromptsPanelContent}
-              </ResizablePanel>
-              <ResizableHandle withHandle />
-            </>
+            <ResizablePanel
+              id="browser-prompts-panel"
+              order={2}
+              defaultSize={25}
+              minSize={18}
+              maxSize={40}
+            >
+              {PromptsPanelContent}
+            </ResizablePanel>
+          )}
+          {showPromptsPanel && (
+            <ResizableHandle withHandle id="handle-prompts-direct-use" />
           )}
 
           {/* Panel 3: Direct-Use Center (Main Work Area) */}
-          <ResizablePanel defaultSize={55} minSize={30}>
+          <ResizablePanel
+            id="browser-direct-use-panel"
+            order={3}
+            defaultSize={55}
+            minSize={30}
+          >
             {DirectUsePanelContent}
           </ResizablePanel>
         </ResizablePanelGroup>

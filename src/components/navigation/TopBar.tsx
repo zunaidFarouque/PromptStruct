@@ -17,6 +17,7 @@ import {
   Download,
   Edit3,
   DownloadCloud,
+  Hash,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
@@ -42,6 +43,7 @@ export function TopBar() {
     selectedGenerator,
     setIsCommandPaletteOpen,
     setIsImportExportModalOpen,
+    setIsVariableModalOpen,
   } = useUIStore();
 
   const { getRenderedPrompt } = usePromptStore();
@@ -323,6 +325,16 @@ export function TopBar() {
             Attach
           </Button>
         </label>
+
+        {/* Variables Manager Trigger */}
+        <button
+          type="button"
+          onClick={() => setIsVariableModalOpen(true)}
+          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
+          title="Global Variables Manager (#snippets)"
+        >
+          <Hash className="w-4 h-4" />
+        </button>
 
         {/* Import / Export Modal Trigger */}
         <button

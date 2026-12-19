@@ -122,6 +122,14 @@ export interface Asset {
   createdAt: number;
 }
 
+// Saved Control Preset per Prompt
+export interface ControlPreset {
+  id: string;
+  name: string;
+  controlValues: Record<string, any>;
+  createdAt: number;
+}
+
 // UI State per Prompt (starred controls, collapses)
 export interface PromptUIState {
   starredControls: Record<string, string[]>; // elementId -> control names
@@ -129,6 +137,7 @@ export interface PromptUIState {
   uiGlobalControlValues: Record<string, any>; // controlName -> value
   uiCollapsedByElementId: Record<string, { text: boolean; controls: boolean }>;
   temporarilyUnlinkedElements?: string[];
+  controlPresets?: ControlPreset[];
 }
 
 // Export / Import interfaces
@@ -141,6 +150,7 @@ export interface WorkspaceExport {
   versions: Version[];
   variables: Record<string, string>;
   runs: RunRecord[];
+  promptUIStates?: Array<PromptUIState & { promptId: string }>;
   // Assets can optionally be exported as base64 data URLs
   assets?: Array<Omit<Asset, 'originalBlob' | 'thumbnailBlob'> & { dataUrl?: string; thumbnailDataUrl?: string }>;
   exportedAt: string;
@@ -163,9 +173,11 @@ export interface PromptExport {
   exportedAt: string;
 }
 
+export type ImportConflictStrategy = 'overwrite' | 'skip' | 'duplicate';
+
 export interface ImportConflict {
   id: string;
   name: string;
   type: 'project' | 'prompt' | 'version';
-  resolution: 'overwrite' | 'skip' | 'duplicate';
+  resolution: ImportConflictStrategy;
 }

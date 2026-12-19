@@ -22,6 +22,7 @@ interface UIStoreState {
   isCommandPaletteOpen: boolean;
   isImportExportModalOpen: boolean;
   isVariableModalOpen: boolean;
+  isVersionHistoryOpen: boolean;
 
   // Actions
   setPrimaryView: (view: PrimaryView) => void;
@@ -47,6 +48,7 @@ interface UIStoreState {
   setIsCommandPaletteOpen: (open: boolean) => void;
   setIsImportExportModalOpen: (open: boolean) => void;
   setIsVariableModalOpen: (open: boolean) => void;
+  setIsVersionHistoryOpen: (open: boolean) => void;
 }
 
 export const useUIStore = create<UIStoreState>()(
@@ -67,6 +69,7 @@ export const useUIStore = create<UIStoreState>()(
       isCommandPaletteOpen: false,
       isImportExportModalOpen: false,
       isVariableModalOpen: false,
+      isVersionHistoryOpen: false,
 
       setPrimaryView: (primaryView) => set({ primaryView }),
       setMobileBrowserStage: (mobileBrowserStage) => set({ mobileBrowserStage }),
@@ -91,6 +94,7 @@ export const useUIStore = create<UIStoreState>()(
       setIsCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
       setIsImportExportModalOpen: (isImportExportModalOpen) => set({ isImportExportModalOpen }),
       setIsVariableModalOpen: (isVariableModalOpen) => set({ isVariableModalOpen }),
+      setIsVersionHistoryOpen: (isVersionHistoryOpen) => set({ isVersionHistoryOpen }),
     }),
     {
       name: 'promptstruct-ui-panels-v2',
