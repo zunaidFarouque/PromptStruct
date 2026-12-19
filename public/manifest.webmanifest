@@ -1,0 +1,60 @@
+{
+  "name": "PromptStruct V2 — Modular Prompt Studio",
+  "short_name": "PromptStruct",
+  "description": "High-fidelity modular prompt engineering studio with offline storage, variable interpolation, and visual run history gallery.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#171718",
+  "theme_color": "#171718",
+  "categories": ["productivity", "utilities", "design"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick-Use Prompts",
+      "short_name": "Quick-Use",
+      "description": "Tweak prompt variables and copy instantly",
+      "url": "./#quick-use",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Visual Gallery",
+      "short_name": "Gallery",
+      "description": "Explore generated AI images and restored prompts",
+      "url": "./#gallery",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

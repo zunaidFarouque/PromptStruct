@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Soft matte charcoal monochrome palette — easy on the eyes, zero blue tint */
+@theme {
+  --color-zinc-50: #e2e2e4;
+  --color-zinc-100: #d5d5d8;
+  --color-zinc-200: #c4c4c8;
+  --color-zinc-300: #a8a8ae;
+  --color-zinc-400: #8c8c93;
+  --color-zinc-500: #6d6d73;
+  --color-zinc-600: #4c4c51;
+  --color-zinc-700: #39393d;
+  --color-zinc-800: #2b2b2e;
+  --color-zinc-900: #212124;
+  --color-zinc-950: #171718;
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #171718; /* Soft matte charcoal */
+    color: #d5d5d8; /* Gentle off-white */
+  }
+
+  code, pre, kbd {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Eye-soothing neutral scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 147, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 140, 147, 0.45);
+}
+
+/* Neutral Monochrome Glass panels */
+.glass-neutral {
+  background: rgba(33, 33, 36, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glass-card-neutral {
+  background: rgba(33, 33, 36, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Neutral focus glow */
+.focus-glow-neutral:focus-within {
+  box-shadow: 0 0 0 1px rgba(213, 213, 216, 0.22), 0 0 12px rgba(213, 213, 216, 0.04);
+}

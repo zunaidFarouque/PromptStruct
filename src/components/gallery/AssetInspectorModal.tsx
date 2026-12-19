@@ -1,0 +1,253 @@
+import React, { useState } from 'react';
+import { useGalleryStore } from '@/stores/galleryStore';
+import { useUIStore } from '@/stores/uiStore';
+import { embedMetadataInPNG } from '@/utils/imageMetadata';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { BlobImage } from '@/components/ui/BlobImage';
+import {
+  X,
+  Copy,
+  Check,
+  RotateCcw,
+  Download,
+  Star,
+  Trash2,
+  Calendar,
+  Sparkles,
+  Sliders,
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { toast } from 'sonner';
+
+export function AssetInspectorModal() {
+  const {
+    selectedAsset,
+    setSelectedAsset,
+    runs,
+    deleteAsset,
+    toggleFavoriteAsset,
+    restoreRunIntoEditor,
+  } = useGalleryStore();
+
+  const { setPrimaryView } = useUIStore();
+  const [copied, setCopied] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  if (!selectedAsset) return null;
+
+  const run = runs.find(r => r.id === selectedAsset.runId);
+
+  const handleCopyPrompt = async () => {
+    if (!run?.renderedPrompt) return;
+    try {
+      await navigator.clipboard.writeText(run.renderedPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      confetti({ particleCount: 20, spread: 30 });
+      toast.success('Prompt copied to clipboard');
+    } catch {
+      toast.error('Failed to copy');
+    }
+  };
+
+  const handleRestoreToEditor = async () => {
+    if (!run) return;
+    await restoreRunIntoEditor(run);
+    setSelectedAsset(null);
+    setPrimaryView('studio');
+    toast.success(`Prompt "${run.promptName}" recipe restored to editor`);
+  };
+
+  const handleDownloadWithMetadata = async () => {
+    if (!run) return;
+    try {
+      setIsExporting(true);
+      const metadataPayload = {
+        prompt: run.renderedPrompt,
+        promptName: run.promptName,
+        projectName: run.projectName,
+        modelProfile: run.modelProfile,
+        controlValues: run.controlValues,
+        structure: run.structureSnapshot,
+        exportedFrom: 'PromptStruct V2',
+        timestamp: Date.now(),
+      };
+
+      let finalBlob: Blob = selectedAsset.originalBlob;
+      let filename = `${run.promptName.replace(/\s+/g, '_')}_${Date.now()}.png`;
+
+      if (selectedAsset.mimeType.includes('png')) {
+        finalBlob = await embedMetadataInPNG(selectedAsset.originalBlob, metadataPayload);
+      } else {
+        filename = `${run.promptName.replace(/\s+/g, '_')}_${Date.now()}.webp`;
+      }
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(finalBlob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast.success('Image downloaded with embedded prompt recipe');
+    } catch (err: any) {
+      toast.error(`Download failed: ${err.message}`);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (confirm('Delete this image from gallery?')) {
+      await deleteAsset(selectedAsset.id);
+      setSelectedAsset(null);
+      toast.success('Image deleted');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col md:flex-row overflow-hidden shadow-2xl">
+        {/* Left Side: High-Res Image View */}
+        <div className="flex-1 bg-black/90 flex items-center justify-center p-4 relative overflow-hidden">
+          <BlobImage
+            blob={selectedAsset.originalBlob}
+            alt={run?.promptName || 'Selected generation'}
+            className="max-h-full max-w-full object-contain rounded-lg shadow-lg mx-auto"
+          />
+
+          {/* Floating Actions on Image */}
+          <div className="absolute top-4 left-4 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleFavoriteAsset(selectedAsset.id)}
+              className={`p-2 rounded-full backdrop-blur-md transition-all cursor-pointer ${
+                selectedAsset.isFavorite
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                  : 'bg-black/60 text-zinc-300 hover:text-amber-300'
+              }`}
+              title="Toggle Favorite"
+            >
+              <Star className={`w-4 h-4 ${selectedAsset.isFavorite ? 'fill-amber-400' : ''}`} />
+            </button>
+            <span className="text-xs font-mono px-2 py-1 rounded-full bg-black/60 backdrop-blur-md text-zinc-300 border border-white/10">
+              {selectedAsset.width} × {selectedAsset.height} px
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedAsset(null)}
+            className="md:hidden absolute top-4 right-4 p-2 rounded-full bg-black/70 text-zinc-200"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Right Side: Metadata Panel */}
+        <div className="w-full md:w-96 border-t md:border-t-0 md:border-l border-zinc-800 bg-zinc-900 flex flex-col justify-between overflow-hidden">
+          {/* Header */}
+          <div className="p-4 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-zinc-100 truncate">{run?.promptName || 'Generation Snapshot'}</h3>
+              <p className="text-[11px] text-zinc-400 truncate">{run?.projectName || 'Workspace'}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedAsset(null)}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Body Content */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Model Profile & Date */}
+            <div className="flex flex-wrap items-center gap-2">
+              {run?.modelProfile && (
+                <Badge variant="secondary" className="text-xs font-mono">
+                  {run.modelProfile}
+                </Badge>
+              )}
+              {run?.createdAt && (
+                <span className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono">
+                  <Calendar className="w-3 h-3" />
+                  {new Date(run.createdAt).toLocaleDateString()} {new Date(run.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+
+            {/* Prompt Text */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-zinc-300" /> Prompt Used
+                </span>
+                <Button size="xs" variant="ghost" onClick={handleCopyPrompt} className="h-6 text-[11px]">
+                  {copied ? <Check className="w-3 h-3 text-emerald-400 mr-1" /> : <Copy className="w-3 h-3 mr-1" />}
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-200 whitespace-pre-wrap leading-relaxed select-all max-h-48 overflow-y-auto">
+                {run?.renderedPrompt || 'No prompt recorded'}
+              </div>
+            </div>
+
+            {/* Control Recipe */}
+            {run?.controlValues && Object.keys(run.controlValues).length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-zinc-300" /> Control Recipe
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-zinc-950 border border-zinc-800">
+                  {Object.entries(run.controlValues).map(([key, val]) => (
+                    <div key={key} className="text-[11px] p-1.5 rounded bg-zinc-900 border border-zinc-800">
+                      <div className="text-zinc-400 font-medium truncate">{key}:</div>
+                      <div className="text-zinc-200 font-mono truncate">{String(val)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Action Footer */}
+          <div className="p-4 border-t border-zinc-800 bg-zinc-950/40 space-y-2 shrink-0">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleRestoreToEditor}
+              className="w-full text-xs font-semibold"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Load into Editor & Iterate
+            </Button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDownloadWithMetadata}
+                disabled={isExporting}
+                className="w-full text-xs"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5 text-zinc-300" />
+                Save with Recipe
+              </Button>
+
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleDelete}
+                className="w-full text-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                Delete
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
