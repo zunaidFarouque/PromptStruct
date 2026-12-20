@@ -61,6 +61,9 @@ export function VersionHistoryModal() {
     >
       <div
         onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Version History and Snapshots"
         className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-xl max-h-[82vh] flex flex-col shadow-2xl overflow-hidden"
       >
         {/* Header */}
@@ -77,8 +80,9 @@ export function VersionHistoryModal() {
             <button
               type="button"
               onClick={() => setIsVersionHistoryOpen(false)}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+              className="p-2 md:p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
               title="Close"
+              aria-label="Close Version History"
             >
               <X className="w-4 h-4" />
             </button>

@@ -87,7 +87,8 @@ export function MiniGalleryStrip() {
               <span>No image results attached yet for this prompt.</span>
               <label className="text-[11px] text-zinc-300 hover:text-white cursor-pointer underline underline-offset-2">
                 <input type="file" accept="image/*,.jxl" onChange={handleFileUpload} className="hidden" />
-                Upload result (or press Ctrl+V)
+                <span className="hidden md:inline">Upload result (or press Ctrl+V)</span>
+                <span className="md:hidden">Upload result</span>
               </label>
             </div>
           ) : (
@@ -129,7 +130,7 @@ export function MiniGalleryStrip() {
                       toast.success('Removed pending slot');
                     }}
                     title="Remove pending slot"
-                    className="absolute -top-1 -right-1 p-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-rose-400 opacity-0 group-hover/slot:opacity-100 transition-opacity cursor-pointer"
+                    className="absolute -top-1 -right-1 p-1 md:p-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-rose-400 opacity-100 md:opacity-0 md:group-hover/slot:opacity-100 transition-opacity cursor-pointer"
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>

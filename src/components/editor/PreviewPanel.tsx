@@ -278,11 +278,12 @@ export function PreviewPanel() {
             size="sm"
             onClick={handleQueuePlaceholder}
             disabled={!renderedPrompt || isLoggingRun}
-            className="flex-1 text-[11px] h-7.5 border-dashed border-zinc-700 text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100"
+            className="flex-1 text-[11px] min-h-[34px] sm:h-7.5 border-dashed border-zinc-700 text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 whitespace-nowrap"
             title="Save a pending slot in Gallery so you can attach the generated image later"
           >
-            <Clock className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
-            Queue Placeholder for Later
+            <Clock className="w-3.5 h-3.5 mr-1.5 text-amber-400 shrink-0" />
+            <span className="hidden sm:inline">Queue Placeholder for Later</span>
+            <span className="sm:hidden">Queue Later</span>
           </Button>
 
           {pendingCount > 0 && (
@@ -297,7 +298,7 @@ export function PreviewPanel() {
           )}
         </div>
 
-        <div className="text-[10px] text-center text-zinc-500">
+        <div className="hidden md:block text-[10px] text-center text-zinc-500">
           Tip: Press <kbd className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono">Ctrl+V</kbd> anywhere to paste generated images directly
         </div>
       </div>

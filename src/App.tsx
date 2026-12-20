@@ -103,7 +103,12 @@ export default function App() {
       <CommandPalette />
       <VariablesEditorModal />
       <VersionHistoryModal />
-      <Toaster position="bottom-right" richColors theme="dark" />
+      <Toaster
+        position="bottom-right"
+        mobileOffset={{ bottom: 72, left: 12, right: 12 }}
+        richColors
+        theme="dark"
+      />
     </div>
   );
 }

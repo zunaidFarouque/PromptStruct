@@ -326,7 +326,7 @@ export function GalleryView() {
                           await deleteRun(run.id);
                           toast.success('Pending placeholder removed');
                         }}
-                        className="absolute top-2 right-2 p-1 rounded-md bg-black/60 text-zinc-500 hover:text-rose-400 opacity-0 group-hover/pending:opacity-100 transition-opacity cursor-pointer"
+                        className="absolute top-2 right-2 p-1.5 md:p-1 rounded-md bg-black/70 text-zinc-300 hover:text-rose-400 opacity-100 md:opacity-0 md:group-hover/pending:opacity-100 transition-opacity cursor-pointer"
                         title="Remove placeholder"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -455,10 +455,10 @@ export function GalleryView() {
                           toggleCompareAsset(asset.id);
                         }}
                         title="Select for side-by-side prompt diff comparison"
-                        className={`absolute top-2 left-2 p-1 rounded-md backdrop-blur-md transition-all cursor-pointer ${
+                        className={`absolute top-2 left-2 p-1.5 md:p-1 rounded-md backdrop-blur-md transition-all cursor-pointer ${
                           isComparing
                             ? 'bg-zinc-100 text-zinc-950 font-bold'
-                            : 'bg-black/50 text-zinc-300 opacity-0 group-hover/card:opacity-100 hover:bg-black/80'
+                            : 'bg-black/60 text-zinc-200 opacity-100 md:opacity-0 md:group-hover/card:opacity-100 hover:bg-black/80'
                         }`}
                       >
                         <Check className="w-3 h-3" />
@@ -471,10 +471,10 @@ export function GalleryView() {
                           e.stopPropagation();
                           toggleFavoriteAsset(asset.id);
                         }}
-                        className={`absolute top-2 right-2 p-1 rounded-md backdrop-blur-md transition-all cursor-pointer ${
+                        className={`absolute top-2 right-2 p-1.5 md:p-1 rounded-md backdrop-blur-md transition-all cursor-pointer ${
                           asset.isFavorite
-                            ? 'bg-black/60 text-amber-400'
-                            : 'bg-black/50 text-zinc-400 opacity-0 group-hover/card:opacity-100 hover:text-amber-300'
+                            ? 'bg-black/70 text-amber-400'
+                            : 'bg-black/60 text-zinc-300 opacity-100 md:opacity-0 md:group-hover/card:opacity-100 hover:text-amber-300'
                         }`}
                       >
                         <Star className={`w-3.5 h-3.5 ${asset.isFavorite ? 'fill-amber-400' : ''}`} />

@@ -92,12 +92,12 @@ export function TopBar() {
   return (
     <header className="h-12 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md px-3.5 flex items-center justify-between shrink-0 z-30 select-none gap-2">
       {/* Brand & Left Controls */}
-      <div className="flex-1 flex items-center gap-3 min-w-0">
+      <div className="md:flex-1 flex items-center gap-3 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-6.5 h-6.5 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center font-bold text-xs shadow-xs">
+          <div className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center font-bold text-xs shadow-xs">
             PS
           </div>
-          <span className="font-bold text-xs tracking-tight text-zinc-100 hidden sm:inline">
+          <span className="font-bold text-xs tracking-tight text-zinc-100">
             PromptStruct <span className="text-[10px] text-zinc-400 font-mono px-1 rounded bg-zinc-900 border border-zinc-800">V2</span>
           </span>
         </div>
@@ -232,8 +232,8 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* Main View Switcher: [Quick-Use & Browser] | [Full Studio] | [Gallery] */}
-      <div className="flex items-center rounded-lg bg-zinc-900 p-0.5 border border-zinc-800 text-xs">
+      {/* Main View Switcher (Desktop only — MobileTabBar handles primary nav on < md) */}
+      <div className="hidden md:flex items-center rounded-lg bg-zinc-900 p-0.5 border border-zinc-800 text-xs">
         <button
           type="button"
           onClick={() => setPrimaryView('browser')}
@@ -280,7 +280,7 @@ export function TopBar() {
       </div>
 
       {/* Right Tools */}
-      <div className="flex-1 flex items-center justify-end gap-2">
+      <div className="md:flex-1 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
         {/* PWA Install Button (renders when browser supports installation) */}
         {canInstall && (
           <Button
@@ -330,8 +330,9 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setIsVariableModalOpen(true)}
-          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
+          className="p-2 md:p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
           title="Global Variables Manager (#snippets)"
+          aria-label="Global Variables Manager"
         >
           <Hash className="w-4 h-4" />
         </button>
@@ -340,8 +341,9 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setIsImportExportModalOpen(true)}
-          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
+          className="p-2 md:p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
           title="Backup & Portability (JSON)"
+          aria-label="Backup and Export"
         >
           <Download className="w-4 h-4" />
         </button>

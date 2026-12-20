@@ -143,7 +143,7 @@ export function StructuralElementCard({
       )}
     >
       {/* Card Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/60 gap-2">
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between px-3 sm:px-3.5 py-2.5 border-b border-zinc-800/60 gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           {/* Drag Handle */}
           <button

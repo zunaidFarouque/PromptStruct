@@ -31,7 +31,7 @@ export function MobileTabBar() {
   ];
 
   return (
-    <nav className="md:hidden h-14 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur-md flex items-center justify-around px-2 shrink-0 z-30 select-none pb-safe">
+    <nav className="md:hidden h-15 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur-md flex items-center justify-around px-2 shrink-0 z-30 select-none pb-[env(safe-area-inset-bottom)]">
       {tabs.map(tab => {
         const isActive = primaryView === tab.id;
         return (
@@ -39,12 +39,16 @@ export function MobileTabBar() {
             key={tab.id}
             type="button"
             onClick={() => setPrimaryView(tab.id)}
-            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors cursor-pointer ${
+            aria-current={isActive ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 flex-1 min-h-[44px] py-1.5 rounded-xl transition-colors cursor-pointer ${
               isActive ? 'text-zinc-100 font-semibold' : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
+            {isActive && (
+              <span className="absolute top-0.5 w-8 h-0.5 rounded-full bg-zinc-100" />
+            )}
             {tab.icon}
-            <span className="text-[10px]">{tab.label}</span>
+            <span className="text-[11px] leading-none">{tab.label}</span>
           </button>
         );
       })}
@@ -53,10 +57,10 @@ export function MobileTabBar() {
         <button
           type="button"
           onClick={handleInstallClick}
-          className="flex flex-col items-center justify-center gap-1 flex-1 py-1 text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
+          className="flex flex-col items-center justify-center gap-1 flex-1 min-h-[44px] py-1.5 text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
         >
           <DownloadCloud className="w-4 h-4" />
-          <span className="text-[10px] font-semibold">Install</span>
+          <span className="text-[11px] leading-none font-semibold">Install</span>
         </button>
       )}
     </nav>

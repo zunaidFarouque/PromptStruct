@@ -145,9 +145,14 @@ export function AssetInspectorModal() {
       }}
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200"
     >
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col md:flex-row overflow-hidden shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={run?.promptName || 'Asset Inspector'}
+        className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-5xl max-h-[92vh] md:h-[90vh] flex flex-col md:flex-row overflow-y-auto md:overflow-hidden shadow-2xl"
+      >
         {/* Left Side: High-Res Image View */}
-        <div className="flex-1 bg-black/90 flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="min-h-[240px] max-h-[42vh] md:max-h-none md:min-h-0 md:flex-1 shrink-0 bg-black/90 flex items-center justify-center p-4 relative overflow-hidden">
           <BlobImage
             blob={selectedAsset.originalBlob}
             alt={run?.promptName || 'Selected generation'}
@@ -176,14 +181,15 @@ export function AssetInspectorModal() {
           <button
             type="button"
             onClick={() => setSelectedAsset(null)}
-            className="md:hidden absolute top-4 right-4 p-2 rounded-full bg-black/70 text-zinc-200"
+            aria-label="Close Inspector"
+            className="md:hidden absolute top-3 right-3 p-2 rounded-full bg-black/70 text-zinc-200 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Right Side: Metadata Panel */}
-        <div className="w-full md:w-96 border-t md:border-t-0 md:border-l border-zinc-800 bg-zinc-900 flex flex-col justify-between overflow-hidden">
+        <div className="w-full md:w-96 border-t md:border-t-0 md:border-l border-zinc-800 bg-zinc-900 flex flex-col justify-between md:overflow-hidden">
           {/* Header */}
           <div className="p-4 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
             <div className="min-w-0">
@@ -193,7 +199,8 @@ export function AssetInspectorModal() {
             <button
               type="button"
               onClick={() => setSelectedAsset(null)}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
+              aria-label="Close Inspector"
+              className="hidden md:block p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

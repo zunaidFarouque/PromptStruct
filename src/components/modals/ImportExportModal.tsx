@@ -192,7 +192,10 @@ export function ImportExportModal() {
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Workspace Data and Backup"
+        className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
@@ -203,7 +206,8 @@ export function ImportExportModal() {
           <button
             type="button"
             onClick={() => setIsImportExportModalOpen(false)}
-            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+            aria-label="Close Backup Modal"
+            className="p-2 md:p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

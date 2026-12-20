@@ -6,6 +6,7 @@ import { MiniStructureEditor } from '@/components/editor/MiniStructureEditor';
 import { PreviewPanel } from '@/components/editor/PreviewPanel';
 import { MiniGalleryStrip } from '@/components/gallery/MiniGalleryStrip';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { Button } from '@/components/ui/button';
 import {
   Folder as FolderIcon,
@@ -63,6 +64,8 @@ export function BrowserQuickUseView() {
   const [newProjectTags, setNewProjectTags] = useState('');
   const [showNewPromptModal, setShowNewPromptModal] = useState(false);
   const [newPromptName, setNewPromptName] = useState('');
+  const [mobileQuickUseTab, setMobileQuickUseTab] = useState<'controls' | 'preview'>('controls');
+  const isDesktop = useIsDesktop();
 
   const allTags = Array.from(
     new Set([
@@ -286,7 +289,8 @@ export function BrowserQuickUseView() {
           <button
             type="button"
             onClick={() => setMobileBrowserStage('projects')}
-            className="md:hidden p-1 rounded text-zinc-400 hover:text-white cursor-pointer"
+            aria-label="Back to projects"
+            className="md:hidden p-2 -ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -359,7 +363,7 @@ export function BrowserQuickUseView() {
 
                 <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1 border-t border-zinc-800/50">
                   <span>{new Date(prompt.updatedAt).toLocaleDateString()}</span>
-                  <div className="flex items-center gap-2 opacity-0 group-hover/card:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover/card:opacity-100 transition-opacity">
                     <button
                       type="button"
                       onClick={e => {
@@ -367,10 +371,11 @@ export function BrowserQuickUseView() {
                         duplicatePrompt(prompt.id);
                         toast.success('Prompt duplicated');
                       }}
-                      className="hover:text-zinc-200"
+                      className="p-1.5 md:p-0.5 rounded hover:bg-zinc-800 hover:text-zinc-200"
                       title="Duplicate"
+                      aria-label={`Duplicate ${prompt.name}`}
                     >
-                      <Copy className="w-3 h-3" />
+                      <Copy className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     </button>
                     <button
                       type="button"
@@ -381,10 +386,11 @@ export function BrowserQuickUseView() {
                           toast.success('Prompt deleted');
                         }
                       }}
-                      className="hover:text-rose-400"
+                      className="p-1.5 md:p-0.5 rounded hover:bg-zinc-800 hover:text-rose-400"
                       title="Delete"
+                      aria-label={`Delete ${prompt.name}`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     </button>
                   </div>
                 </div>
@@ -402,19 +408,22 @@ export function BrowserQuickUseView() {
       {selectedPrompt ? (
         <>
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-900/40 gap-3 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center justify-between px-3 md:px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-900/40 gap-2 md:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileBrowserStage('prompts')}
-                className="md:hidden p-1 rounded text-zinc-400 hover:text-white cursor-pointer"
+                aria-label="Back to prompts"
+                className="md:hidden p-2 -ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="min-w-0">
                 <h3 className="text-xs font-bold text-zinc-100 truncate">{selectedPrompt.name}</h3>
-                <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                  <Sliders className="w-3 h-3 text-amber-400" /> Quick-Use Mode (Starred Controls Only)
+                <span className="text-[10px] text-zinc-400 flex items-center gap-1 truncate">
+                  <Sliders className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span className="hidden sm:inline">Quick-Use Mode (Starred Controls Only)</span>
+                  <span className="sm:hidden">Quick-Use</span>
                 </span>
               </div>
             </div>
@@ -423,16 +432,53 @@ export function BrowserQuickUseView() {
               size="sm"
               variant="primary"
               onClick={() => handleOpenFullStudio(selectedPrompt.id)}
-              className="text-xs shrink-0"
+              className="text-xs shrink-0 h-8 px-2.5 md:px-3"
             >
-              <Edit3 className="w-3.5 h-3.5 mr-1.5" />
-              Edit Full Structure
+              <Edit3 className="w-3.5 h-3.5 sm:mr-1.5" />
+              <span className="hidden sm:inline">Edit Full Structure</span>
+              <span className="sm:hidden">Studio</span>
             </Button>
           </div>
 
-          {/* Direct-Use Workspace Body (respects showDirectUseMiniEditor & showDirectUsePreview) */}
+          {/* Mobile Controls / Preview Segmented Switcher */}
+          <div className="md:hidden grid grid-cols-2 gap-1 p-1.5 bg-zinc-950 border-b border-zinc-800/80 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileQuickUseTab('controls')}
+              className={`min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                mobileQuickUseTab === 'controls'
+                  ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200 bg-zinc-900/60'
+              }`}
+            >
+              Controls
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileQuickUseTab('preview')}
+              className={`min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                mobileQuickUseTab === 'preview'
+                  ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200 bg-zinc-900/60'
+              }`}
+            >
+              Preview & Copy
+            </button>
+          </div>
+
+          {/* Direct-Use Workspace Body */}
           <div className="flex-1 overflow-hidden">
-            {showDirectUseMiniEditor && showDirectUsePreview ? (
+            {!isDesktop ? (
+              mobileQuickUseTab === 'controls' ? (
+                <div className="h-full w-full overflow-y-auto">
+                  <MiniStructureEditor />
+                </div>
+              ) : (
+                <div className="h-full w-full overflow-hidden">
+                  <PreviewPanel />
+                </div>
+              )
+            ) : showDirectUseMiniEditor && showDirectUsePreview ? (
               /* Both visible: Resizable split */
               <ResizablePanelGroup
                 direction="horizontal"
